@@ -1,3 +1,4 @@
 target/
-config/
+config/.env.dev
+config/oop.env
 .zed/
