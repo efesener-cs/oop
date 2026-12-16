@@ -24,7 +24,7 @@ Use `docker compose stop` to stop the database and `docker compose start` to res
 To assign a plan, update `users.subscription_tier` to `BASE`, `PLUS`, `PRO`, or
 `ULTRA`. The JavaFX table displays the stored plan and its policy.
 
-| Plan | Monthly price (USD) | Project limit |
+| Plan | Monthly price (USD) | limit |
 | --- | ---: | ---: |
 | Base | 0 | 2 |
 | Plus | 9 | 10 |
