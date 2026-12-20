@@ -1,53 +1,54 @@
-# User Directory
+# Gym Manager
 
-A JavaFX desktop app that loads PostgreSQL users in the background.
-Search by username, ID, or subscription plan. Select **Refresh** to query the database again.
-Use **Add user** to create an account, **Edit** to change the selected username or plan,
-and **Delete** to remove the selected user after confirmation. Changes are saved to PostgreSQL.
-
-## Run locally
-
-Use JDK 25, Maven and Docker Compose. From the project root, create the local
-password file once and start PostgreSQL.
-
-```sh
-mkdir -p config
-(umask 077 && set -C && openssl rand -hex 32 | sed "s/^/POSTGRES_PASSWORD=/" > config/oop.env)
-docker compose up -d --wait postgres
-```
-
-The app connects to `127.0.0.1:5433/oop` as `oop`. Compose and Java share
-`config/oop.env`. Keep this file for subsequent starts. PostgreSQL runs the
-SQL files in `sql/` on first initialization and stores data in a named volume.
-Use `docker compose stop` to stop the database and `docker compose start` to resume.
-
-To assign a plan, update `users.subscription_tier` to `BASE`, `PLUS`, `PRO`, or
-`ULTRA`. The JavaFX table displays the stored plan and its policy.
-
-| Plan | Monthly price (USD) | limit |
-| --- | ---: | ---: |
-| Base | 0 | 2 |
-| Plus | 9 | 10 |
-| Pro | 19 | 30 |
-| Ultra | 39 | 100 |
-
-Prices and quotas are displayed as plan terms. This directory has no billing
-or project creation workflow.
-
-From the project root, run the JavaFX Maven goal.
+JavaFX desktop application for a single gym administrator. It runs locally with
+JDK 25 and Maven. Start it from the project root with the following command.
 
 ```sh
 mvn javafx:run
 ```
 
-## OOP in the application
+On first launch, create an administrator account, then sign in. Use one running
+instance per data directory. The app starts with an empty directory and does
+not import records from the previous PostgreSQL application.
 
-- `User` is an immutable record passed from JDBC to JavaFX.
-- `SubscriptionTier` maps each stored code to a concrete `Subscription`.
-  The table reads each plan's immutable `PlanTerms` through the shared interface.
-- `UserDirectory` accepts a `UserRepository`. Java dispatches
-  `findAll()` to the PostgreSQL implementation supplied by `Main`.
-- `SearchField` is an enum that pairs each search option with the accessor
-  it uses to match users.
-- `Database` encapsulates connection setup, and `DBManager` owns SQL,
-  row mapping, and JDBC resource cleanup.
+## Daily use
+
+1. Open **Trainers** and add a trainer's full name and phone number.
+2. Open **Members → Add member**. Choose a trainer or leave the member
+   unassigned. Select the package and start date, then enter the total paid.
+3. Search by name or phone. Select a member and use **Edit / payment** to
+   update their details, change trainers or replace the cumulative amount paid.
+   For example, after two payments of 250 TRY each, enter 500.
+4. Check **Last day**, **Status** and **Due** in the member table. The summary
+   covers all members, including those hidden by a search. Reassign or unassign
+   a trainer's members before deleting the trainer.
+
+Each member has one current package. Changing the package or start date replaces
+the current terms. Review the paid amount when renewing. The app keeps no
+separate transaction or renewal history.
+
+## Example pricing
+
+| Package | Calculation | Fee (TRY) |
+| --- | --- | ---: |
+| 1 month | Monthly rate | 1,000 |
+| 3 months | Three monthly rates with 10% off | 2,700 |
+| 12 months | Ten monthly rates | 10,000 |
+
+The start date is included. The last day is one day before the start date plus
+the package duration in calendar months. For example, a one-month package
+starting May 10 covers May 10 through June 9. Fees are calculated from
+[Plan.java](src/main/java/dev/efesener/oop/Plan.java), so editing the pricing
+rules also affects existing records.
+
+## Implementation and storage
+
+- **Encapsulation and inheritance** — `Person` validates private contact fields.
+  `Member` and `Trainer` inherit these fields and share stable UUIDs for assignments.
+- **Polymorphism** — each `Plan` constant overrides `price()`.
+- **Abstraction** — the UI uses `Directory` for saving, deleting and searching.
+  `FileDirectory` reads and writes a versioned binary snapshot in `data/gym.dat`.
+  Each change is written to a temporary file before an atomic replacement.
+- The local account file `data/account.txt` stores the username, salt and
+  PBKDF2 password hash. The gym records are unencrypted. Restrict access to
+  the data folder and back it up with the application closed. Git ignores it.

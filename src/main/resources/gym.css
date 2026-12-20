@@ -1,0 +1,30 @@
+.root {
+    -fx-font-family: "SansSerif";
+    -fx-font-size: 14px;
+    -fx-background-color: #f2f6f7;
+    -fx-accent: #096c61;
+    -fx-focus-color: #096c61;
+}
+.dashboard { -fx-padding: 26; }
+.label { -fx-text-fill: #18333e; }
+.title { -fx-font-size: 26px; -fx-font-weight: bold; }
+.card {
+    -fx-background-color: white;
+    -fx-background-radius: 12;
+    -fx-padding: 22;
+    -fx-font-weight: bold;
+}
+.button {
+    -fx-background-color: #11685e;
+    -fx-text-fill: white;
+    -fx-background-radius: 6;
+    -fx-padding: 9 15;
+}
+.button:hover { -fx-background-color: #084c44; }
+.text-field { -fx-padding: 9; }
+.table-view { -fx-cell-size: 38; -fx-background-color: white; }
+.table-view .column-header .label { -fx-alignment: center-left; -fx-padding: 8 4; }
+.tab-pane .tab-header-background { -fx-background-color: transparent; }
+.tab { -fx-padding: 8 18; }
+.tab:selected { -fx-background-color: white; }
+.error { -fx-text-fill: #ac3030; }

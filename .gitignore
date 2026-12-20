@@ -2,3 +2,4 @@ target/
 config/.env.dev
 config/oop.env
 .zed/
+/data/
