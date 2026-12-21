@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+
+<DialogPane xmlns:fx="http://javafx.com/fxml/1" fx:controller="dev.efesener.oop.PersonForm">
+    <buttonTypes>
+        <ButtonType fx:constant="CANCEL"/>
+        <ButtonType fx:constant="OK"/>
+    </buttonTypes>
+    <content>
+        <VBox spacing="12">
+            <GridPane hgap="14" vgap="12">
+                <columnConstraints>
+                    <ColumnConstraints minWidth="115"/>
+                    <ColumnConstraints hgrow="ALWAYS"/>
+                </columnConstraints>
+                <Label text="Full name"/>
+                <TextField fx:id="name" GridPane.columnIndex="1"/>
+                <Label text="Phone" GridPane.rowIndex="1"/>
+                <TextField fx:id="phone" GridPane.rowIndex="1" GridPane.columnIndex="1"/>
+            </GridPane>
+            <GridPane fx:id="memberFields" hgap="14" vgap="12">
+                <columnConstraints>
+                    <ColumnConstraints minWidth="115"/>
+                    <ColumnConstraints hgrow="ALWAYS"/>
+                </columnConstraints>
+                <Label text="Trainer"/>
+                <HBox spacing="6" GridPane.columnIndex="1">
+                    <ComboBox fx:id="trainer" promptText="Unassigned"/>
+                    <Button text="Unassign" onAction="#unassign"/>
+                </HBox>
+                <Label text="Plan" GridPane.rowIndex="1"/>
+                <ComboBox fx:id="plan" GridPane.rowIndex="1" GridPane.columnIndex="1"/>
+                <Label text="Start date" GridPane.rowIndex="2"/>
+                <DatePicker fx:id="start" editable="false" GridPane.rowIndex="2" GridPane.columnIndex="1"/>
+                <Label text="Terms" GridPane.rowIndex="3"/>
+                <Label fx:id="terms" GridPane.rowIndex="3" GridPane.columnIndex="1"/>
+                <Label text="Total paid (TRY)" GridPane.rowIndex="4"/>
+                <TextField fx:id="paid" text="0" GridPane.rowIndex="4" GridPane.columnIndex="1"/>
+            </GridPane>
+            <Label fx:id="error" style="-fx-text-fill: #ac3030;" wrapText="true" maxWidth="390"/>
+        </VBox>
+    </content>
+</DialogPane>

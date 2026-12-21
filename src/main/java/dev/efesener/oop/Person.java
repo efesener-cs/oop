@@ -19,6 +19,7 @@ abstract class Person {
 
     final void setName(String name) {
         if (name.isBlank()) throw new IllegalArgumentException("Enter a full name.");
+        if (name.matches("(?s).*[\t\r\n].*")) throw new IllegalArgumentException("Use a single line for the name.")
         this.name = name.strip();
     }
 

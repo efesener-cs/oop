@@ -27,4 +27,3 @@
 .tab-pane .tab-header-background { -fx-background-color: transparent; }
 .tab { -fx-padding: 8 18; }
 .tab:selected { -fx-background-color: white; }
-.error { -fx-text-fill: #ac3030; }

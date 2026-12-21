@@ -13,10 +13,15 @@ final class Member extends Person {
     Member(UUID id, String name, String phone, Plan plan, LocalDate start,
            BigDecimal paid, UUID trainerId) {
         super(id, name, phone);
-        if (start == null || start.getYear() < 1 || start.getYear() > 9998)
+        if (!isValidStartDate(start)) {
             throw new IllegalArgumentException("Choose a valid start date.");
-        if (paid.scale() > 2 || paid.signum() < 0 || paid.compareTo(plan.price()) > 0)
-            throw new IllegalArgumentException("Payment must be between zero and the fee, with at most two decimals.");
+        }
+        if (paid.scale() > 2) {
+            throw new IllegalArgumentException("Enter at most two decimal places.");
+        }
+        if (paid.compareTo(BigDecimal.ZERO) < 0 || paid.compareTo(plan.price()) > 0) {
+            throw new IllegalArgumentException("Payment must be between zero and the fee.");
+        }
         this.plan = plan;
         this.start = start;
         this.paid = paid;
@@ -28,10 +33,22 @@ final class Member extends Person {
     LocalDate getEnd() { return plan.endsOn(start); }
     UUID getTrainerId() { return trainerId; }
     BigDecimal getPaid() { return paid; }
-    BigDecimal balance() { return plan.price().subtract(paid); }
+
+    static boolean isValidStartDate(LocalDate date) {
+        return date != null && date.getYear() >= 1 && date.getYear() <= 9998;
+    }
+
+    BigDecimal balance() {
+        return plan.price().subtract(paid);
+    }
+
+    boolean isActive(LocalDate today) {
+        return !today.isBefore(start) && !today.isAfter(getEnd());
+    }
 
     String status(LocalDate today) {
+        if (isActive(today)) return "Active";
         if (today.isBefore(start)) return "Upcoming";
-        return today.isAfter(getEnd()) ? "Expired" : "Active";
+        return "Expired";
     }
 }

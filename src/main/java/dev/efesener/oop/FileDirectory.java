@@ -10,31 +10,59 @@ final class FileDirectory implements Directory {
     private final Path file;
     private Map<UUID, Person> people = new LinkedHashMap<>();
 
+    private static final String HEADER = "type\tid\tname\tphone\tplan\tstart\tpaid\ttrainerId";
+
     FileDirectory(Path file) throws IOException {
         this.file = file;
-        if (Files.notExists(file)) return;
-        try (var in = new DataInputStream(new BufferedInputStream(Files.newInputStream(file)))) {
-            if (!in.readUTF().equals("GYM-1")) throw new IOException("Unknown data format.");
-            int size = in.readInt();
-            if (size < 0) throw new IOException("Invalid record count.");
-            for (int i = 0; i < size; i++) {
-                UUID id = UUID.fromString(in.readUTF());
-                String name = in.readUTF();
-                String phone = in.readUTF();
-                Person person = switch (in.readUTF()) {
-                    case "trainer" -> new Trainer(id, name, phone);
-                    case "member" -> new Member(id, name, phone, Plan.valueOf(in.readUTF()),
-                            LocalDate.parse(in.readUTF()), new BigDecimal(in.readUTF()),
-                            in.readBoolean() ? UUID.fromString(in.readUTF()) : null);
-                    default -> throw new IOException("Unknown record type.");
-                };
-                if (people.put(id, person) != null) throw new IOException("Duplicate ID.");
-            }
-            if (in.read() != -1) throw new IOException("Unexpected trailing data.");
-            validate(people);
-        } catch (IllegalArgumentException | java.time.DateTimeException | EOFException e) {
-            throw new IOException("Invalid or incomplete gym file.", e);
+        Files.createDirectories(file.getParent());
+        if (Files.notExists(file)) {
+            commit(people);
+            return;
         }
+        try (var reader = Files.newBufferedReader(file)) {
+            if (!HEADER.equals(reader.readLine())) throw new IOException("Invalid column header.");
+            int lineNumber = 1;
+            String line;
+            while ((line = reader.readLine()) != null) {
+                lineNumber++;
+                try {
+                    Person person = parse(line);
+                    if (people.putIfAbsent(person.getId(), person) != null)
+                        throw new IllegalArgumentException("Duplicate ID.");
+                } catch (IllegalArgumentException | java.time.DateTimeException ex) {
+                    throw new IOException("Invalid record on line " + lineNumber + ". " + ex.getMessage(), ex);
+                }
+            }
+            validate(people);
+        }
+    }
+
+    private Person parse(String line) {
+        String[] fields = line.split("\t", -1);
+        if (fields.length != 8) throw new IllegalArgumentException("Expected eight tab-separated columns.");
+        UUID id = UUID.fromString(fields[1]);
+        return switch (fields[0]) {
+            case "trainer" -> {
+                for (int i = 4; i < fields.length; i++) {
+                    if (!fields[i].isEmpty()) throw new IllegalArgumentException("Unexpected trainer details.");
+                }
+                yield new Trainer(id, fields[2], fields[3]);
+            }
+            case "member" -> new Member(id, fields[2], fields[3], Plan.valueOf(fields[4]),
+                    LocalDate.parse(fields[5]), new BigDecimal(fields[6]),
+                    fields[7].isEmpty() ? null : UUID.fromString(fields[7]));
+            default -> throw new IllegalArgumentException("Unknown record type.");
+        };
+    }
+
+    private String format(Person person) {
+        String id = person.getId().toString();
+        if (person instanceof Member m) {
+            return String.join("\t", "member", id, m.getName(), m.getPhone(), m.getPlan().name(),
+                    m.getStart().toString(), m.getPaid().toPlainString(),
+                    m.getTrainerId() == null ? "" : m.getTrainerId().toString());
+        }
+        return String.join("\t", "trainer", id, person.getName(), person.getPhone(), "", "", "", "");
     }
 
     private void validate(Map<UUID, Person> records) throws IOException {
@@ -59,25 +87,14 @@ final class FileDirectory implements Directory {
 
     private void commit(Map<UUID, Person> next) throws IOException {
         validate(next);
-        Path temp = Files.createTempFile(file.getParent(), "gym-", ".tmp");
+        Path temp = Files.createTempFile(file.getParent(), "gym-", ".txt");
         try {
-            try (var out = new DataOutputStream(new BufferedOutputStream(Files.newOutputStream(temp)))) {
-                out.writeUTF("GYM-1");
-                out.writeInt(next.size());
-                for (Person p : next.values()) {
-                    out.writeUTF(p.getId().toString());
-                    out.writeUTF(p.getName());
-                    out.writeUTF(p.getPhone());
-                    if (p instanceof Member m) {
-                        out.writeUTF("member");
-                        out.writeUTF(m.getPlan().name());
-                        out.writeUTF(m.getStart().toString());
-                        out.writeUTF(m.getPaid().toPlainString());
-                        out.writeBoolean(m.getTrainerId() != null);
-                        if (m.getTrainerId() != null) out.writeUTF(m.getTrainerId().toString());
-                    } else {
-                        out.writeUTF("trainer");
-                    }
+            try (var writer = Files.newBufferedWriter(temp)) {
+                writer.write(HEADER);
+                writer.newLine();
+                for (Person person : next.values()) {
+                    writer.write(format(person));
+                    writer.newLine();
                 }
             }
             Files.move(temp, file, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
@@ -89,9 +106,16 @@ final class FileDirectory implements Directory {
 
     @Override public <T extends Person> List<T> search(Class<T> type, String query) {
         String term = query.strip().toLowerCase(Locale.ROOT);
-        return people.values().stream().filter(type::isInstance).map(type::cast)
-                .filter(p -> p.getName().toLowerCase(Locale.ROOT).contains(term)
-                        || p.getPhone().contains(term) || p.getId().toString().startsWith(term))
-                .toList();
+        List<T> matches = new ArrayList<>();
+        for (Person person : people.values()) {
+            if (!type.isInstance(person)) continue;
+
+            String name = person.getName().toLowerCase(Locale.ROOT);
+            if (name.contains(term) || person.getPhone().contains(term)
+                    || person.getId().toString().startsWith(term)) {
+                matches.add(type.cast(person));
+            }
+        }
+        return List.copyOf(matches);
     }
 }

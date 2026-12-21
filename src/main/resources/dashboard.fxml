@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+
+<VBox xmlns:fx="http://javafx.com/fxml/1" fx:controller="dev.efesener.oop.Dashboard"
+      spacing="16" styleClass="dashboard" stylesheets="@gym.css">
+    <Label text="Gym Manager" styleClass="title"/>
+    <Label fx:id="summary" styleClass="card" maxWidth="Infinity" wrapText="true"/>
+    <TabPane tabClosingPolicy="UNAVAILABLE" VBox.vgrow="ALWAYS">
+        <Tab text="Members">
+            <VBox spacing="12">
+                <padding><Insets top="14"/></padding>
+                <HBox spacing="8">
+                    <TextField fx:id="memberQuery" promptText="Search by name or phone" HBox.hgrow="ALWAYS"/>
+                    <Button text="Add member" onAction="#addMember"/>
+                    <Button fx:id="editMemberButton" text="Edit / payment" onAction="#editMember"/>
+                    <Button fx:id="deleteMemberButton" text="Delete" onAction="#deleteMember"/>
+                </HBox>
+                <TableView fx:id="members" VBox.vgrow="ALWAYS">
+                    <placeholder><Label text="No records to display"/></placeholder>
+                    <columns>
+                        <TableColumn fx:id="memberName" text="Member" prefWidth="145" sortable="false"/>
+                        <TableColumn fx:id="memberPhone" text="Phone" prefWidth="120" sortable="false"/>
+                        <TableColumn fx:id="assignedTrainer" text="Trainer" prefWidth="135" sortable="false"/>
+                        <TableColumn fx:id="plan" text="Plan" prefWidth="90" sortable="false"/>
+                        <TableColumn fx:id="start" text="Start" prefWidth="105" sortable="false"/>
+                        <TableColumn fx:id="lastDay" text="Last day" prefWidth="105" sortable="false"/>
+                        <TableColumn fx:id="status" text="Status" prefWidth="90" sortable="false"/>
+                        <TableColumn fx:id="fee" text="Fee" prefWidth="90" sortable="false"/>
+                        <TableColumn fx:id="paid" text="Paid" prefWidth="90" sortable="false"/>
+                        <TableColumn fx:id="due" text="Due" prefWidth="90" sortable="false"/>
+                    </columns>
+                </TableView>
+            </VBox>
+        </Tab>
+        <Tab text="Trainers">
+            <VBox spacing="12">
+                <padding><Insets top="14"/></padding>
+                <HBox spacing="8">
+                    <TextField fx:id="trainerQuery" promptText="Search by name or phone" HBox.hgrow="ALWAYS"/>
+                    <Button text="Add trainer" onAction="#addTrainer"/>
+                    <Button fx:id="editTrainerButton" text="Edit" onAction="#editTrainer"/>
+                    <Button fx:id="deleteTrainerButton" text="Delete" onAction="#deleteTrainer"/>
+                </HBox>
+                <TableView fx:id="trainers" VBox.vgrow="ALWAYS">
+                    <placeholder><Label text="No records to display"/></placeholder>
+                    <columns>
+                        <TableColumn fx:id="trainerName" text="Trainer" prefWidth="250" sortable="false"/>
+                        <TableColumn fx:id="trainerPhone" text="Phone" prefWidth="200" sortable="false"/>
+                        <TableColumn fx:id="assignedMembers" text="Assigned members" prefWidth="180" sortable="false"/>
+                    </columns>
+                </TableView>
+            </VBox>
+        </Tab>
+    </TabPane>
+</VBox>

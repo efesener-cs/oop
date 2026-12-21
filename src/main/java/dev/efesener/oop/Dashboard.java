@@ -6,106 +6,94 @@ import java.time.LocalDate;
 import java.util.*;
 import java.util.function.Function;
 import javafx.beans.property.ReadOnlyStringWrapper;
-import javafx.geometry.Pos;
-import javafx.scene.Parent;
+import javafx.fxml.FXML;
+import javafx.fxml.FXMLLoader;
 import javafx.scene.control.*;
-import javafx.scene.layout.*;
 
-final class Dashboard {
-    private final Directory directory;
-    private final Runnable logout;
-    private final TableView<Member> members = new TableView<>();
-    private final TableView<Trainer> trainers = new TableView<>();
-    private final TextField memberQuery = new TextField();
-    private final TextField trainerQuery = new TextField();
-    private final Map<UUID, Trainer> byId = new LinkedHashMap<>();
-    private final Label summary = new Label();
+public final class Dashboard {
+    private Directory directory;
+    private final Map<UUID, Trainer> trainersById = new LinkedHashMap<>();
+    private final Map<UUID, Integer> memberCounts = new HashMap<>();
 
-    Dashboard(Directory directory, Runnable logout) {
-        this.directory = directory;
-        this.logout = logout;
+    @FXML private Label summary;
+    @FXML private TextField memberQuery;
+    @FXML private TextField trainerQuery;
+    @FXML private TableView<Member> members;
+    @FXML private TableView<Trainer> trainers;
+    @FXML private Button editMemberButton, deleteMemberButton;
+    @FXML private Button editTrainerButton, deleteTrainerButton;
+
+    @FXML private TableColumn<Member, String> memberName, memberPhone, assignedTrainer;
+    @FXML private TableColumn<Member, String> plan, start, lastDay, status;
+    @FXML private TableColumn<Member, String> fee, paid, due;
+    @FXML private TableColumn<Trainer, String> trainerName, trainerPhone, assignedMembers;
+
+    @FXML
+    private void initialize() {
+        column(memberName, Person::getName);
+        column(memberPhone, Person::getPhone);
+        column(assignedTrainer, member -> member.getTrainerId() == null
+                ? "Unassigned" : trainersById.get(member.getTrainerId()).getName());
+        column(plan, member -> member.getPlan().toString());
+        column(start, member -> member.getStart().toString());
+        column(lastDay, member -> member.getEnd().toString());
+        column(status, member -> member.status(LocalDate.now()));
+        column(fee, member -> money(member.getPlan().price()));
+        column(paid, member -> money(member.getPaid()));
+        column(due, member -> money(member.balance()));
+        column(trainerName, Person::getName);
+        column(trainerPhone, Person::getPhone);
+        column(assignedMembers, trainer -> memberCounts.getOrDefault(trainer.getId(), 0).toString());
+
+        var noMember = members.getSelectionModel().selectedItemProperty().isNull();
+        editMemberButton.disableProperty().bind(noMember);
+        deleteMemberButton.disableProperty().bind(noMember);
+        var noTrainer = trainers.getSelectionModel().selectedItemProperty().isNull();
+        editTrainerButton.disableProperty().bind(noTrainer);
+        deleteTrainerButton.disableProperty().bind(noTrainer);
     }
 
-    Parent view() {
-        var title = new Label("Gym Manager");
-        title.getStyleClass().add("title");
-        var space = new Region();
-        HBox.setHgrow(space, Priority.ALWAYS);
-        var signOut = new Button("Sign out");
-        signOut.setOnAction(e -> logout.run());
-        var header = new HBox(16, title, space, signOut);
-        header.setAlignment(Pos.CENTER_LEFT);
-
-        column(members, "Member", 145, Person::getName);
-        column(members, "Phone", 120, Person::getPhone);
-        column(members, "Trainer", 135, m -> m.getTrainerId() == null
-                ? "Unassigned" : byId.get(m.getTrainerId()).getName());
-        column(members, "Plan", 90, m -> m.getPlan().toString());
-        column(members, "Start", 105, m -> m.getStart().toString());
-        column(members, "Last day", 105, m -> m.getEnd().toString());
-        column(members, "Status", 90, m -> m.status(LocalDate.now()));
-        column(members, "Fee", 90, m -> money(m.getPlan().price()));
-        column(members, "Paid", 90, m -> money(m.getPaid()));
-        column(members, "Due", 90, m -> money(m.balance()));
-        column(trainers, "Trainer", 250, Person::getName);
-        column(trainers, "Phone", 200, Person::getPhone);
-        column(trainers, "Assigned members", 180, t -> Long.toString(directory.search(Member.class, "")
-                .stream().filter(m -> t.getId().equals(m.getTrainerId())).count()));
-
-        var tabs = new TabPane(new Tab("Members", page(members, memberQuery, true)),
-                new Tab("Trainers", page(trainers, trainerQuery, false)));
-        tabs.setTabClosingPolicy(TabPane.TabClosingPolicy.UNAVAILABLE);
-        VBox.setVgrow(tabs, Priority.ALWAYS);
-        summary.getStyleClass().add("card");
-        summary.setMaxWidth(Double.MAX_VALUE);
-        summary.setWrapText(true);
-        var root = new VBox(16, header, summary, tabs);
-        root.getStyleClass().add("dashboard");
+    void setDirectory(Directory directory) {
+        this.directory = directory;
+        memberQuery.textProperty().addListener((obs, before, after) -> filter());
+        trainerQuery.textProperty().addListener((obs, before, after) -> filter());
         refresh();
-        return root;
+    }
+
+    private <T> void column(TableColumn<T, String> column, Function<T, String> value) {
+        column.setCellValueFactory(cell -> new ReadOnlyStringWrapper(value.apply(cell.getValue())));
     }
 
     static String money(BigDecimal amount) {
         return amount.setScale(2).toPlainString();
     }
 
-    private <T> void column(TableView<T> table, String title, int width, Function<T, String> value) {
-        var column = new TableColumn<T, String>(title);
-        column.setPrefWidth(width);
-        column.setSortable(false);
-        column.setCellValueFactory(cell -> new ReadOnlyStringWrapper(value.apply(cell.getValue())));
-        table.getColumns().add(column);
-    }
-
-    private <T extends Person> VBox page(TableView<T> table, TextField search, boolean isMember) {
-        search.setPromptText("Search by name or phone");
-        search.textProperty().addListener((obs, before, after) -> filter());
-        HBox.setHgrow(search, Priority.ALWAYS);
-        var add = new Button(isMember ? "Add member" : "Add trainer");
-        var edit = new Button(isMember ? "Edit / payment" : "Edit");
-        var delete = new Button("Delete");
-        var selection = table.getSelectionModel().selectedItemProperty();
-        edit.disableProperty().bind(selection.isNull());
-        delete.disableProperty().bind(selection.isNull());
-        add.setOnAction(e -> edit(null, isMember));
-        edit.setOnAction(e -> edit(selection.get(), isMember));
-        delete.setOnAction(e -> delete(selection.get()));
-        table.setPlaceholder(new Label("No records to display"));
-        VBox.setVgrow(table, Priority.ALWAYS);
-        var page = new VBox(12, new HBox(8, search, add, edit, delete), table);
-        page.setPadding(new javafx.geometry.Insets(14, 0, 0, 0));
-        return page;
-    }
-
     private void refresh() {
-        byId.clear();
-        for (Trainer t : directory.search(Trainer.class, "")) byId.put(t.getId(), t);
-        var all = directory.search(Member.class, "");
-        var today = LocalDate.now();
-        long active = all.stream().filter(m -> m.status(today).equals("Active")).count();
-        BigDecimal due = all.stream().map(Member::balance).reduce(BigDecimal.ZERO, BigDecimal::add);
+        trainersById.clear();
+        for (Trainer trainer : directory.search(Trainer.class, "")) {
+            trainersById.put(trainer.getId(), trainer);
+        }
+
+        // Search only affects the visible rows. Count all members here.
+        memberCounts.clear();
+        List<Member> all = directory.search(Member.class, "");
+        LocalDate today = LocalDate.now();
+        int active = 0;
+        BigDecimal due = BigDecimal.ZERO;
+        for (Member member : all) {
+            if (member.isActive(today)) {
+                active++;
+            }
+            due = due.add(member.balance());
+
+            UUID trainerId = member.getTrainerId();
+            if (trainerId != null) {
+                int count = memberCounts.getOrDefault(trainerId, 0);
+                memberCounts.put(trainerId, count + 1);
+            }
+        }
         summary.setText("Members   " + all.size() + "       Active   " + active + "       Trainers   "
-                + byId.size() + "       Outstanding   " + money(due) + " TRY       •       All amounts in TRY");
+                + trainersById.size() + "       Outstanding   " + money(due) + " TRY       •       All amounts in TRY");
         filter();
         members.refresh();
         trainers.refresh();
@@ -116,10 +104,29 @@ final class Dashboard {
         trainers.getItems().setAll(directory.search(Trainer.class, trainerQuery.getText()));
     }
 
+    @FXML private void addMember() { edit(null, true); }
+    @FXML private void addTrainer() { edit(null, false); }
+    @FXML private void editMember() { edit(members.getSelectionModel().getSelectedItem(), true); }
+    @FXML private void editTrainer() { edit(trainers.getSelectionModel().getSelectedItem(), false); }
+    @FXML private void deleteMember() { delete(members.getSelectionModel().getSelectedItem()); }
+    @FXML private void deleteTrainer() { delete(trainers.getSelectionModel().getSelectedItem()); }
+
     private void edit(Person person, boolean isMember) {
-        var form = new PersonForm(person, isMember, byId, directory);
-        form.initOwner(summary.getScene().getWindow());
-        if (form.showAndWait().orElse(ButtonType.CANCEL) == ButtonType.OK) refresh();
+        try {
+            var loader = new FXMLLoader(getClass().getResource("/person-form.fxml"));
+            var dialog = new Dialog<ButtonType>();
+            dialog.setDialogPane(loader.load());
+            dialog.initOwner(summary.getScene().getWindow());
+            dialog.setTitle((person == null ? "Add " : "Edit ") + (isMember ? "member" : "trainer"));
+
+            PersonForm form = loader.getController();
+            form.configure(dialog.getDialogPane(), person, isMember, trainersById, directory);
+            if (dialog.showAndWait().orElse(ButtonType.CANCEL) == ButtonType.OK) {
+                refresh();
+            }
+        } catch (IOException ex) {
+            new Alert(Alert.AlertType.ERROR, "Could not open the form. " + ex.getMessage()).showAndWait();
+        }
     }
 
     private void delete(Person person) {
